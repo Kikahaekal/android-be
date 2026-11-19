@@ -1,0 +1,160 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum UserRole {
+  user
+  admin
+}
+
+enum Gender {
+  L
+  P
+}
+
+enum UserGoal {
+  cutting
+  bulking
+  maintain
+}
+
+enum MealTime {
+  sarapan
+  siang
+  malam
+  snack
+}
+
+model User {
+  id               Int             @id @default(autoincrement())
+  nama             String          @db.VarChar(100)
+  email            String          @unique @db.VarChar(100)
+  password_hash    String          @db.VarChar(255)
+  role             UserRole        @default(user)
+  jenis_kelamin    Gender?
+  tanggal_lahir    DateTime?       @db.Date
+  tinggi_cm        Decimal?        @db.Decimal(5, 2)
+  level_aktivitas  String?         @db.VarChar(50)
+  tujuan           UserGoal?
+  target_kalori    Int?
+  target_protein   Decimal?        @db.Decimal(8, 2)
+  target_karbo     Decimal?        @db.Decimal(8, 2)
+  target_lemak     Decimal?        @db.Decimal(8, 2)
+  workout_logs     WorkoutLog[]
+  nutrition_logs   NutritionLog[]
+  body_weight_logs BodyWeightLog[]
+  refresh_tokens   RefreshToken[]
+
+  @@map("users")
+}
+
+model WorkoutLog {
+  id                    Int              @id @default(autoincrement())
+  user_id               Int
+  tanggal               DateTime         @db.Date
+  catatan               String?          @db.Text
+  total_durasi_menit    Int
+  total_kalori_terbakar Decimal          @db.Decimal(8, 2)
+  user                  User             @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  workout_log_items     WorkoutLogItem[]
+
+  @@index([user_id])
+  @@map("workout_logs")
+}
+
+model WorkoutLogItem {
+  id             Int        @id @default(autoincrement())
+  workout_log_id Int
+  exercise_id    Int
+  set_ke         Int        @db.TinyInt
+  reps           Int
+  beban_kg       Decimal    @db.Decimal(6, 2)
+  durasi_menit   Decimal    @db.Decimal(6, 2)
+  workout_log    WorkoutLog @relation(fields: [workout_log_id], references: [id], onDelete: Cascade)
+  exercise       Exercise   @relation(fields: [exercise_id], references: [id], onDelete: Restrict)
+
+  @@index([workout_log_id])
+  @@index([exercise_id])
+  @@map("workout_log_items")
+}
+
+model Exercise {
+  id                Int              @id @default(autoincrement())
+  nama              String           @db.VarChar(100)
+  kategori          String           @db.VarChar(50)
+  otot_utama        String           @db.VarChar(50)
+  met_value         Decimal          @db.Decimal(4, 2)
+  workout_log_items WorkoutLogItem[]
+
+  @@map("exercises")
+}
+
+model NutritionLog {
+  id                  Int                @id @default(autoincrement())
+  user_id             Int
+  tanggal             DateTime           @db.Date
+  waktu_makan         MealTime
+  user                User               @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  nutrition_log_items NutritionLogItem[]
+
+  @@index([user_id])
+  @@map("nutrition_logs")
+}
+
+model NutritionLogItem {
+  id               Int          @id @default(autoincrement())
+  nutrition_log_id Int
+  food_id          Int
+  jumlah_gram      Decimal      @db.Decimal(8, 2)
+  kalori           Decimal      @db.Decimal(8, 2)
+  protein_g        Decimal      @db.Decimal(8, 2)
+  karbo_g          Decimal      @db.Decimal(8, 2)
+  lemak_g          Decimal      @db.Decimal(8, 2)
+  nutrition_log    NutritionLog @relation(fields: [nutrition_log_id], references: [id], onDelete: Cascade)
+  food             Food         @relation(fields: [food_id], references: [id], onDelete: Restrict)
+
+  @@index([nutrition_log_id])
+  @@index([food_id])
+  @@map("nutrition_log_items")
+}
+
+model Food {
+  id                  Int                @id @default(autoincrement())
+  nama                String             @db.VarChar(100)
+  kalori_per_100g     Decimal            @db.Decimal(8, 2)
+  protein_per_100g    Decimal            @db.Decimal(8, 2)
+  karbo_per_100g      Decimal            @db.Decimal(8, 2)
+  lemak_per_100g      Decimal            @db.Decimal(8, 2)
+  nutrition_log_items NutritionLogItem[]
+
+  @@map("foods")
+}
+
+model BodyWeightLog {
+  id       Int      @id @default(autoincrement())
+  user_id  Int
+  tanggal  DateTime @db.Date
+  berat_kg Decimal  @db.Decimal(5, 2)
+  user     User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id])
+  @@map("body_weight_logs")
+}
+
+model RefreshToken {
+  id         Int       @id @default(autoincrement())
+  user_id    Int
+  token_hash String    @unique @db.Char(64)
+  expires_at DateTime  @db.DateTime(3)
+  revoked_at DateTime? @db.DateTime(3)
+  created_at DateTime  @default(now()) @db.DateTime(3)
+  user       User      @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id])
+  @@index([expires_at])
+  @@map("refresh_tokens")
+}

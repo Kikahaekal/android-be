@@ -1,6 +1,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const express = require("express");
+const jwt = require("jsonwebtoken");
 
 process.env.JWT_ACCESS_SECRET = "unit-test-secret-that-is-at-least-thirty-two-characters";
 process.env.ACCESS_TOKEN_TTL_SECONDS = "900";
@@ -22,22 +23,24 @@ test("Bearer auth rejects missing and invalid tokens and accepts valid tokens", 
     401
   );
 
-  const accessToken = createAccessToken({ id: 42, role: "user" });
+  const accessToken = createAccessToken({ id: 42 });
+  assert.equal(Object.hasOwn(jwt.decode(accessToken), "role"), false);
   const response = await fetch(`${origin}/protected`, {
     headers: { authorization: `Bearer ${accessToken}` },
   });
   assert.equal(response.status, 200);
-  assert.deepEqual((await response.json()).user, { id: 42, role: "user" });
+  assert.deepEqual((await response.json()).user, { id: 42 });
 });
 
-test("registration validation allows an unfinished profile but not role escalation", () => {
+test("registration validation accepts an unfinished profile without a role field", () => {
   const result = getSchema("register").safeParse({
     nama: "Mobile User",
     email: "USER@example.com",
     password: "mobile-password-123",
-    role: "admin",
+    role: "owner",
   });
   assert.equal(result.success, true);
   assert.equal(result.data.email, "user@example.com");
   assert.equal(Object.hasOwn(result.data, "role"), false);
+  assert.equal(Object.hasOwn(result.data, "password_hash"), false);
 });

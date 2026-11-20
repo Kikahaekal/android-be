@@ -6,7 +6,7 @@ const assert = require("node:assert/strict");
 const runMySqlIntegrationTests = process.env.RUN_MYSQL_INTEGRATION_TESTS === "1";
 
 test(
-  "MySQL auth, token rotation, CRUD ownership, and admin access",
+  "MySQL auth, token rotation, single-user CRUD, and shared catalog access",
   { skip: !runMySqlIntegrationTests },
   async (t) => {
     process.env.JWT_ACCESS_SECRET =
@@ -14,11 +14,9 @@ test(
 
     const app = require("../src/app");
     const prisma = require("../src/db");
-    const bcrypt = require("bcryptjs");
     const emails = [
       `mobile-${Date.now()}@example.com`,
       `mobile-other-${Date.now()}@example.com`,
-      `mobile-admin-${Date.now()}@example.com`,
     ];
     let exerciseId;
     let foodId;
@@ -61,28 +59,37 @@ test(
     const health = await request("/health");
     assert.equal(health.response.status, 200);
     assert.equal((await request("/api/body_weight_logs")).response.status, 401);
-
-    const adminHash = await bcrypt.hash("admin-password-123", 12);
-    await prisma.user.create({
-      data: { nama: "Mobile Admin", email: emails[2], password_hash: adminHash, role: "admin" },
+    assert.equal(
+      (await request(`/api/users/${userA.user.id}`, { token: userB.access_token })).response.status,
+      404
+    );
+    const updatedProfile = await request(`/api/users/${userA.user.id}`, {
+      method: "PATCH",
+      token: userA.access_token,
+      body: { nama: "Updated Mobile User" },
     });
-    const adminLogin = await request("/api/auth/login", {
-      method: "POST",
-      body: { email: emails[2], password: "admin-password-123" },
-    });
-    assert.equal(adminLogin.response.status, 200);
-    const adminToken = adminLogin.data.data.access_token;
+    assert.equal(updatedProfile.response.status, 200);
 
     const exercise = await request("/api/exercises", {
       method: "POST",
-      token: adminToken,
+      token: userA.access_token,
       body: { nama: "Squat", kategori: "strength", otot_utama: "legs", met_value: 5 },
     });
     assert.equal(exercise.response.status, 201);
     exerciseId = exercise.data.data.id;
+    assert.equal(
+      (await request(`/api/exercises/${exerciseId}`, { token: userB.access_token })).response.status,
+      200
+    );
+    const updatedExercise = await request(`/api/exercises/${exerciseId}`, {
+      method: "PATCH",
+      token: userB.access_token,
+      body: { nama: "Goblet Squat" },
+    });
+    assert.equal(updatedExercise.response.status, 200);
     const food = await request("/api/foods", {
       method: "POST",
-      token: adminToken,
+      token: userA.access_token,
       body: {
         nama: "Oat",
         kalori_per_100g: 389,
@@ -93,6 +100,25 @@ test(
     });
     assert.equal(food.response.status, 201);
     foodId = food.data.data.id;
+    assert.equal(
+      (await request(`/api/foods/${foodId}`, { token: userB.access_token })).response.status,
+      200
+    );
+    const updatedFood = await request(`/api/foods/${foodId}`, {
+      method: "PATCH",
+      token: userB.access_token,
+      body: { nama: "Rolled Oat" },
+    });
+    assert.equal(updatedFood.response.status, 200);
+    assert.equal((await request("/api/users", { token: userA.access_token })).data.data.length, 1);
+    assert.equal(
+      (await request("/api/users", {
+        method: "POST",
+        token: userA.access_token,
+        body: { nama: "Another Account", email: emails[1], password: "mobile-password-123" },
+      })).response.status,
+      405
+    );
 
     const workout = await request("/api/workout_logs", {
       method: "POST",
@@ -131,15 +157,6 @@ test(
       (await request(`/api/body_weight_logs/${weight.data.data.id}`, { token: userB.access_token })).response.status,
       404
     );
-    assert.equal(
-      (await request("/api/exercises", {
-        method: "POST",
-        token: userA.access_token,
-        body: { nama: "Unauthorized", kategori: "strength", otot_utama: "arms", met_value: 3 },
-      })).response.status,
-      403
-    );
-
     const nutrition = await request("/api/nutrition_logs", {
       method: "POST",
       token: userA.access_token,
@@ -185,5 +202,20 @@ test(
       })).response.status,
       401
     );
+
+    assert.equal(
+      (await request(`/api/users/${userA.user.id}`, { method: "DELETE", token: userA.access_token })).response.status,
+      204
+    );
+    assert.equal(
+      (await request(`/api/exercises/${exerciseId}`, { method: "DELETE", token: userB.access_token })).response.status,
+      204
+    );
+    exerciseId = null;
+    assert.equal(
+      (await request(`/api/foods/${foodId}`, { method: "DELETE", token: userB.access_token })).response.status,
+      204
+    );
+    foodId = null;
   }
 );

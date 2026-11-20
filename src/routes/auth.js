@@ -60,7 +60,7 @@ router.post(
     const { password, ...profile } = data;
     const user = await prisma.$transaction(async (tx) => {
       const createdUser = await tx.user.create({
-        data: { ...profile, password_hash, role: "user" },
+        data: { ...profile, password_hash },
       });
       await tx.refreshToken.create({
         data: {

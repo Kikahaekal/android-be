@@ -14,7 +14,6 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:studio": "prisma studio",
-    "admin:promote": "node src/promote-admin.js",
     "test": "node --test"
   },
   "dependencies": {
@@ -29,5 +28,8 @@
   },
   "devDependencies": {
     "prisma": "^7.10.1"
+  },
+  "overrides": {
+    "effect": "^3.22.1"
   }
 }

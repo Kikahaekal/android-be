@@ -29,9 +29,7 @@ Persyaratan: Node.js 20.19 atau lebih baru dan MySQL 8+.
    npm run dev
    ```
 
-Server berjalan di `http://localhost:3000`. Endpoint `/health` memeriksa koneksi database.
-
-Untuk menyiapkan admin pertama: register akun biasa terlebih dahulu, lalu jalankan `npm run admin:promote -- admin@example.com` dan login kembali. Kredensial database tidak boleh dibagikan ke aplikasi mobile.
+Server berjalan di `http://localhost:3000`. Endpoint `/health` memeriksa koneksi database. Kredensial database tidak boleh dibagikan ke aplikasi mobile.
 
 ## Autentikasi mobile
 
@@ -53,7 +51,7 @@ Access token berlaku 900 detik secara default; refresh token berlaku 30 hari. Ma
 
 ## CRUD
 
-Semua endpoint resource memerlukan autentikasi. Pengguna biasa hanya dapat melihat dan mengubah catatan miliknya; daftar makanan dan latihan dapat dibaca, tetapi hanya admin yang dapat mengubah katalog atau mengelola akun. Admin dapat mengelola seluruh data.
+Semua endpoint resource memerlukan autentikasi. Akun hanya dapat melihat, mengubah, dan menghapus profil serta catatannya sendiri. Pembuatan akun hanya melalui `/api/auth/register`; endpoint `/api/users` menampilkan profil sendiri dan mendukung pembaruan serta penghapusan akun. Daftar makanan dan latihan adalah katalog bersama yang dapat dibaca dan dikelola melalui aplikasi oleh setiap pengguna yang login.
 
 Setiap resource menyediakan `GET /`, `GET /:id`, `POST /`, `PATCH /:id`, dan `DELETE /:id`.
 
@@ -70,7 +68,9 @@ Setiap resource menyediakan `GET /`, `GET /:id`, `POST /`, `PATCH /:id`, dan `DE
 
 List mendukung `page` (default `1`) dan `limit` (default `50`, maksimum `100`). Tanggal dikirim sebagai `YYYY-MM-DD`. Field desimal dikirim sebagai angka JSON dan dikembalikan sebagai string untuk menjaga presisi. Password hash dan refresh token hash tidak dikembalikan.
 
-Enum yang tercantum di diagram divalidasi sebagai berikut: `role` (`user`, `admin`), `jenis_kelamin` (`L`, `P`), `tujuan` (`cutting`, `bulking`, `maintain`), dan `waktu_makan` (`sarapan`, `siang`, `malam`, `snack`). Pilihan `level_aktivitas` dan `kategori` tidak terlihat di diagram, jadi disimpan sebagai string.
+Enum yang tercantum di diagram divalidasi sebagai berikut: `jenis_kelamin` (`L`, `P`), `tujuan` (`cutting`, `bulking`, `maintain`), dan `waktu_makan` (`sarapan`, `siang`, `malam`, `snack`). Field `role` dihapus karena semua akun memiliki hak akses yang sama. Pilihan `level_aktivitas` dan `kategori` tidak terlihat di diagram, jadi disimpan sebagai string.
+
+Jika database sudah menjalankan migrasi awal, deploy migrasi baru dengan `npm run db:deploy`. Migrasi tersebut menormalisasi akun lama lalu menghapus kolom `role`.
 
 ## Contoh register
 

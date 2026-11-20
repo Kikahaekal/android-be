@@ -46,7 +46,6 @@ const schemas = {
     nama: z.string().trim().min(1).max(100),
     email,
     password,
-    role: z.enum(["user", "admin"]).optional(),
     ...userProfileFields,
   }),
   register: z.object({

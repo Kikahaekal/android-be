@@ -15,26 +15,18 @@ const resources = {
   body_weight_logs: prisma.bodyWeightLog,
 };
 
-const adminManagedResources = new Set(["users", "exercises", "foods"]);
-
-function isAdmin(user) {
-  return user.role === "admin";
-}
-
-function ownerWhere(resource, user) {
-  if (isAdmin(user)) return {};
-
+function ownerWhere(resource, userId) {
   switch (resource) {
     case "users":
-      return { id: user.id };
+      return { id: userId };
     case "workout_logs":
     case "nutrition_logs":
     case "body_weight_logs":
-      return { user_id: user.id };
+      return { user_id: userId };
     case "workout_log_items":
-      return { workout_log: { is: { user_id: user.id } } };
+      return { workout_log: { is: { user_id: userId } } };
     case "nutrition_log_items":
-      return { nutrition_log: { is: { user_id: user.id } } };
+      return { nutrition_log: { is: { user_id: userId } } };
     default:
       return {};
   }
@@ -70,7 +62,7 @@ function makeRouter(resource) {
         return res.status(400).json({ error: "page harus >= 1 dan limit harus antara 1-100" });
       }
 
-      const where = ownerWhere(resource, req.user);
+      const where = ownerWhere(resource, req.user.id);
       const [records, total] = await Promise.all([
         model.findMany({
           where,
@@ -91,8 +83,8 @@ function makeRouter(resource) {
   router.post(
     "/",
     asyncHandler(async (req, res) => {
-      if (adminManagedResources.has(resource) && !isAdmin(req.user)) {
-        return res.status(403).json({ error: "Akses admin diperlukan" });
+      if (resource === "users") {
+        return res.status(405).json({ error: "Gunakan /api/auth/register untuk membuat akun" });
       }
 
       const parsed = getSchema(resource).safeParse(req.body);
@@ -101,25 +93,20 @@ function makeRouter(resource) {
       }
 
       const data = { ...parsed.data };
-      if (resource === "users") {
-        data.password_hash = await bcrypt.hash(data.password, 12);
-        delete data.password;
-      } else if (!isAdmin(req.user)) {
-        if (["workout_logs", "nutrition_logs", "body_weight_logs"].includes(resource)) {
-          data.user_id = req.user.id;
-        }
-        if (
-          resource === "workout_log_items" &&
-          !(await ownsParent(resource, data.workout_log_id, req.user.id))
-        ) {
-          return res.status(404).json({ error: "Data induk tidak ditemukan" });
-        }
-        if (
-          resource === "nutrition_log_items" &&
-          !(await ownsParent(resource, data.nutrition_log_id, req.user.id))
-        ) {
-          return res.status(404).json({ error: "Data induk tidak ditemukan" });
-        }
+      if (["workout_logs", "nutrition_logs", "body_weight_logs"].includes(resource)) {
+        data.user_id = req.user.id;
+      }
+      if (
+        resource === "workout_log_items" &&
+        !(await ownsParent(resource, data.workout_log_id, req.user.id))
+      ) {
+        return res.status(404).json({ error: "Data induk tidak ditemukan" });
+      }
+      if (
+        resource === "nutrition_log_items" &&
+        !(await ownsParent(resource, data.nutrition_log_id, req.user.id))
+      ) {
+        return res.status(404).json({ error: "Data induk tidak ditemukan" });
       }
 
       const record = await model.create({ data });
@@ -136,7 +123,7 @@ function makeRouter(resource) {
       }
 
       const record = await model.findFirst({
-        where: { AND: [{ id }, ownerWhere(resource, req.user)] },
+        where: { AND: [{ id }, ownerWhere(resource, req.user.id)] },
       });
       if (!record) {
         return res.status(404).json({ error: "Data tidak ditemukan" });
@@ -149,10 +136,6 @@ function makeRouter(resource) {
   router.patch(
     "/:id",
     asyncHandler(async (req, res) => {
-      if (adminManagedResources.has(resource) && resource !== "users" && !isAdmin(req.user)) {
-        return res.status(403).json({ error: "Akses admin diperlukan" });
-      }
-
       const id = Number(req.params.id);
       if (!Number.isInteger(id) || id < 1) {
         return res.status(400).json({ error: "id harus berupa bilangan bulat positif" });
@@ -164,7 +147,7 @@ function makeRouter(resource) {
       }
 
       const existing = await model.findFirst({
-        where: { AND: [{ id }, ownerWhere(resource, req.user)] },
+        where: { AND: [{ id }, ownerWhere(resource, req.user.id)] },
         select: { id: true },
       });
       if (!existing) {
@@ -174,15 +157,12 @@ function makeRouter(resource) {
       const data = { ...parsed.data };
       let passwordChanged = false;
       if (resource === "users") {
-        if (!isAdmin(req.user) && data.role !== undefined) {
-          return res.status(403).json({ error: "Role hanya dapat diubah admin" });
-        }
         if (data.password !== undefined) {
           passwordChanged = true;
           data.password_hash = await bcrypt.hash(data.password, 12);
           delete data.password;
         }
-      } else if (!isAdmin(req.user)) {
+      } else {
         if (["workout_logs", "nutrition_logs", "body_weight_logs"].includes(resource)) {
           data.user_id = req.user.id;
         }
@@ -219,17 +199,13 @@ function makeRouter(resource) {
   router.delete(
     "/:id",
     asyncHandler(async (req, res) => {
-      if (adminManagedResources.has(resource) && resource !== "users" && !isAdmin(req.user)) {
-        return res.status(403).json({ error: "Akses admin diperlukan" });
-      }
-
       const id = Number(req.params.id);
       if (!Number.isInteger(id) || id < 1) {
         return res.status(400).json({ error: "id harus berupa bilangan bulat positif" });
       }
 
       const existing = await model.findFirst({
-        where: { AND: [{ id }, ownerWhere(resource, req.user)] },
+        where: { AND: [{ id }, ownerWhere(resource, req.user.id)] },
         select: { id: true },
       });
       if (!existing) {

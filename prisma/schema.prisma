@@ -6,11 +6,6 @@ datasource db {
   provider = "mysql"
 }
 
-enum UserRole {
-  user
-  admin
-}
-
 enum Gender {
   L
   P
@@ -34,7 +29,6 @@ model User {
   nama             String          @db.VarChar(100)
   email            String          @unique @db.VarChar(100)
   password_hash    String          @db.VarChar(255)
-  role             UserRole        @default(user)
   jenis_kelamin    Gender?
   tanggal_lahir    DateTime?       @db.Date
   tinggi_cm        Decimal?        @db.Decimal(5, 2)

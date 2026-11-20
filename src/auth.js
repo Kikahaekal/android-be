@@ -25,16 +25,12 @@ function assertAuthConfig() {
 }
 
 function createAccessToken(user) {
-  return jwt.sign(
-    { role: user.role },
-    getAccessTokenSecret(),
-    {
-      subject: String(user.id),
-      issuer,
-      audience,
-      expiresIn: accessTokenTtlSeconds,
-    }
-  );
+  return jwt.sign({}, getAccessTokenSecret(), {
+    subject: String(user.id),
+    issuer,
+    audience,
+    expiresIn: accessTokenTtlSeconds,
+  });
 }
 
 function createRefreshToken() {
@@ -69,18 +65,11 @@ function requireAuth(req, res, next) {
   }
 
   const userId = Number(claims.sub);
-  if (!Number.isInteger(userId) || userId < 1 || typeof claims.role !== "string") {
+  if (!Number.isInteger(userId) || userId < 1) {
     return res.status(401).json({ error: "Token autentikasi tidak valid" });
   }
-  req.user = { id: userId, role: claims.role };
+  req.user = { id: userId };
   return next();
-}
-
-function requireAdmin(req, res, next) {
-  if (req.user.role !== "admin") {
-    return res.status(403).json({ error: "Akses admin diperlukan" });
-  }
-  next();
 }
 
 module.exports = {
@@ -91,6 +80,5 @@ module.exports = {
   refreshTokenExpiry,
   publicUser,
   requireAuth,
-  requireAdmin,
   accessTokenTtlSeconds,
 };

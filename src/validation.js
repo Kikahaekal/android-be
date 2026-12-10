@@ -62,7 +62,7 @@ const schemas = {
     refresh_token: z.string().length(64).regex(/^[A-Za-z0-9_-]+$/),
   }),
   workout_logs: z.object({
-    user_id: positiveInt,
+    user_id: positiveInt.optional(),
     tanggal: date,
     catatan: z.string().nullable().optional(),
     total_durasi_menit: nonNegativeInt,
@@ -83,7 +83,7 @@ const schemas = {
     met_value: decimal(99.99),
   }),
   nutrition_logs: z.object({
-    user_id: positiveInt,
+    user_id: positiveInt.optional(),
     tanggal: date,
     waktu_makan: z.enum(["sarapan", "siang", "malam", "snack"]),
   }),
@@ -104,7 +104,7 @@ const schemas = {
     lemak_per_100g: decimal(999999.99),
   }),
   body_weight_logs: z.object({
-    user_id: positiveInt,
+    user_id: positiveInt.optional(),
     tanggal: date,
     berat_kg: decimal(999.99),
   }),

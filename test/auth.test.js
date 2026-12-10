@@ -44,3 +44,27 @@ test("registration validation accepts an unfinished profile without a role field
   assert.equal(Object.hasOwn(result.data, "role"), false);
   assert.equal(Object.hasOwn(result.data, "password_hash"), false);
 });
+
+test("user-owned log schemas do not require a client-supplied user_id", () => {
+  const records = [
+    ["workout_logs", {
+      tanggal: "2026-01-02",
+      total_durasi_menit: 30,
+      total_kalori_terbakar: 210,
+    }],
+    ["nutrition_logs", {
+      tanggal: "2026-01-02",
+      waktu_makan: "sarapan",
+    }],
+    ["body_weight_logs", {
+      tanggal: "2026-01-02",
+      berat_kg: 70,
+    }],
+  ];
+
+  for (const [resource, body] of records) {
+    const result = getSchema(resource).safeParse(body);
+    assert.equal(result.success, true, `${resource} should not require a client-supplied user_id`);
+    assert.equal(Object.hasOwn(result.data, "user_id"), false);
+  }
+});

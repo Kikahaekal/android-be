@@ -124,7 +124,6 @@ test(
       method: "POST",
       token: userA.access_token,
       body: {
-        user_id: 2147483647,
         tanggal: "2026-01-02",
         total_durasi_menit: 45,
         total_kalori_terbakar: 250,
@@ -145,6 +144,19 @@ test(
       },
     });
     assert.equal(workoutItem.response.status, 201);
+    const invalidExerciseItem = await request("/api/workout_log_items", {
+      method: "POST",
+      token: userA.access_token,
+      body: {
+        workout_log_id: workout.data.data.id,
+        exercise_id: 2147483647,
+        set_ke: 1,
+        reps: 1,
+        beban_kg: 0,
+        durasi_menit: 5,
+      },
+    });
+    assert.equal(invalidExerciseItem.response.status, 404);
 
     const weight = await request("/api/body_weight_logs", {
       method: "POST",
@@ -177,6 +189,20 @@ test(
       },
     });
     assert.equal(nutritionItem.response.status, 201);
+    const invalidFoodItem = await request("/api/nutrition_log_items", {
+      method: "POST",
+      token: userA.access_token,
+      body: {
+        nutrition_log_id: nutrition.data.data.id,
+        food_id: 2147483647,
+        jumlah_gram: 10,
+        kalori: 10,
+        protein_g: 1,
+        karbo_g: 1,
+        lemak_g: 1,
+      },
+    });
+    assert.equal(invalidFoodItem.response.status, 404);
 
     const refreshed = await request("/api/auth/refresh", {
       method: "POST",

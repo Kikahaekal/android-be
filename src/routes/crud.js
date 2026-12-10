@@ -49,6 +49,16 @@ async function ownsParent(resource, parentId, userId) {
   return Boolean(parent);
 }
 
+async function hasValidCatalogReference(resource, data) {
+  if (resource === "workout_log_items" && data.exercise_id !== undefined) {
+    return Boolean(await prisma.exercise.findUnique({ where: { id: data.exercise_id }, select: { id: true } }));
+  }
+  if (resource === "nutrition_log_items" && data.food_id !== undefined) {
+    return Boolean(await prisma.food.findUnique({ where: { id: data.food_id }, select: { id: true } }));
+  }
+  return true;
+}
+
 function makeRouter(resource) {
   const router = express.Router();
   const model = resources[resource];
@@ -107,6 +117,9 @@ function makeRouter(resource) {
         !(await ownsParent(resource, data.nutrition_log_id, req.user.id))
       ) {
         return res.status(404).json({ error: "Data induk tidak ditemukan" });
+      }
+      if (!(await hasValidCatalogReference(resource, data))) {
+        return res.status(404).json({ error: "Data referensi tidak ditemukan" });
       }
 
       const record = await model.create({ data });
@@ -179,6 +192,9 @@ function makeRouter(resource) {
           !(await ownsParent(resource, data.nutrition_log_id, req.user.id))
         ) {
           return res.status(404).json({ error: "Data induk tidak ditemukan" });
+        }
+        if (!(await hasValidCatalogReference(resource, data))) {
+          return res.status(404).json({ error: "Data referensi tidak ditemukan" });
         }
       }
 
